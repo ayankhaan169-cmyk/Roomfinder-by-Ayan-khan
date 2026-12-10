@@ -323,6 +323,7 @@ def admin_data():
       FROM listings l JOIN users u ON u.id=l.owner_id ORDER BY l.id DESC""").fetchall()
     return jsonify(users=[dict(x) for x in users], listings=[dict(x) for x in listings])
 
+init_db()
+
 if __name__ == "__main__":
-    init_db()
     app.run(debug=True)
