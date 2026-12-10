@@ -1,0 +1,129 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>RoomFinder by Ayan Khan</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Outfit:wght@600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<style>
+:root{--bg:#f3f1ea;--card:#fff;--ink:#16302b;--muted:#63736e;--line:#d9ddd5;--gold:#f0a202;--green:#1f7a4d}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px 'DM Sans',sans-serif}
+h1,h2,h3,.brand{font-family:Outfit,sans-serif}button,input,select,textarea{font:inherit}
+nav{background:#16302b;color:white;padding:14px 4%;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;position:sticky;top:0;z-index:10}
+.brand{font-size:23px;font-weight:800}.brand span{color:var(--gold)}nav .navright{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+button,.btn{border:0;border-radius:10px;padding:10px 14px;cursor:pointer;font-weight:700;background:var(--gold);color:#16302b}
+button.secondary,.btn.secondary{background:transparent;border:1px solid #71847d;color:inherit}nav button.secondary{color:white}
+.wrap{max-width:1120px;margin:auto;padding:20px 16px}.hero{padding:35px 0 20px}.hero h1{font-size:clamp(32px,6vw,54px);max-width:700px;line-height:1.05;margin:0}.hero p{color:var(--muted);max-width:600px}
+.search,.panel,.listing,.stat{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px}
+.search{display:flex;gap:8px;flex-wrap:wrap}.search input{flex:1;min-width:180px}
+input,select,textarea{border:1px solid var(--line);background:#fff;color:#16302b;border-radius:9px;padding:11px;width:100%}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:14px;margin-top:15px}
+.listing h3{margin:8px 0}.price{font-size:20px;font-weight:800}.muted{color:var(--muted);font-size:13px}.tags{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0}.tag{background:#f3f1ea;padding:5px 8px;border-radius:20px;font-size:12px}
+section{margin:20px 0}.hidden{display:none!important}.row{display:flex;gap:10px;flex-wrap:wrap}.row>*{flex:1}.formgrid{display:grid;grid-template-columns:1fr 1fr;gap:10px}.field{margin:9px 0}.field label{display:block;font-weight:700;font-size:13px;margin-bottom:5px}
+#map{height:300px;border-radius:14px;margin-top:12px}.actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+table{width:100%;border-collapse:collapse;background:white}td,th{text-align:left;padding:9px;border-bottom:1px solid var(--line);font-size:13px}
+#notice{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);background:#16302b;color:white;padding:12px 18px;border-radius:10px;display:none;z-index:20}
+small{color:var(--muted)}dialog{border:0;border-radius:16px;max-width:560px;width:calc(100% - 24px);padding:20px;color:var(--ink)}dialog::backdrop{background:#10201dcc}
+@media(max-width:650px){.formgrid{grid-template-columns:1fr}.wrap{padding:14px}}
+</style>
+</head>
+<body>
+<nav><div class="brand"><span>Room</span>Finder <small style="color:#d9ddd5;font:500 12px 'DM Sans'">by Ayan Khan</small></div>
+<div class="navright"><span id="who" class="muted" style="color:#d9ddd5"></span><button class="secondary" onclick="showAuth()">Login / Signup</button><button class="secondary hidden" id="logout" onclick="logout()">Logout</button><button onclick="showDashboard()">Dashboard</button></div></nav>
+<main class="wrap">
+<section class="hero"><h1>Find a room. Find your place.</h1><p>Explore rooms and PGs, connect directly with owners, and book your next place.</p>
+<div class="search"><input id="search" placeholder="Search city, area or room title"><select id="city"><option value="">All cities</option></select><button onclick="loadListings()">Search rooms</button><button class="secondary" onclick="locateMe()">Use my location</button></div>
+</section>
+<section><div class="row" style="align-items:center"><h2>Available rooms & PGs</h2><button class="secondary" onclick="loadListings()">Refresh listings</button></div><div id="listings" class="grid"></div><div id="map"></div><small>Map markers appear for listings where the owner has shared coordinates.</small></section>
+<section id="dashboard" class="panel hidden"><div class="row"><h2>Dashboard</h2><button class="secondary" onclick="showDashboard()">Refresh</button></div>
+<div id="dashContent"></div></section>
+<section id="ownerForm" class="panel hidden"><h2>Add a room / PG</h2><div class="formgrid">
+<div class="field"><label>Title *</label><input id="title" placeholder="Sunny room near TMU"></div>
+<div class="field"><label>Type</label><select id="type"><option>PG</option><option>Room</option><option>Flat</option></select></div>
+<div class="field"><label>City *</label><input id="cityInput" placeholder="Moradabad"></div><div class="field"><label>Area *</label><input id="area" placeholder="Delhi Road"></div>
+<div class="field"><label>Rent per month (₹) *</label><input id="rent" type="number" min="500"></div><div class="field"><label>Suitable for</label><select id="suitable"><option>Anyone</option><option>Boys</option><option>Girls</option></select></div>
+<div class="field"><label>Sharing</label><select id="sharing"><option>Single</option><option>Double</option><option>Triple</option><option>4+</option></select></div><div class="field"><label>Phone</label><input id="phone" inputmode="tel" placeholder="10-digit phone"></div>
+<div class="field"><label>Facilities (comma separated)</label><input id="facilities" placeholder="WiFi, Food, AC"></div><div class="field"><label>Description</label><input id="description" placeholder="Room details, rules..."></div>
+</div><input type="hidden" id="lat"><input type="hidden" id="lng"><p class="muted">Tip: tap “Use my location” above before publishing to attach your current map location (permission required).</p><button onclick="addListing()">Publish listing</button></section>
+</main>
+<dialog id="auth"><h2>Welcome to RoomFinder</h2><div class="field"><label>Your name (signup only)</label><input id="authName" placeholder="Your name"></div><div class="field"><label>Email</label><input id="authEmail" type="email" placeholder="you@example.com"></div><div class="field"><label>Password (8+ characters)</label><input id="authPassword" type="password"></div><div class="field"><label>Account type (signup only)</label><select id="authRole"><option value="student">Student</option><option value="owner">Room owner</option></select></div><div class="actions"><button onclick="register()">Create account</button><button class="secondary" onclick="login()">Login</button><button class="secondary" onclick="document.getElementById('auth').close()">Close</button></div><small>Admin account is created locally on first run. See README for credentials.</small></dialog>
+<dialog id="details"><div id="detailBody"></div></dialog><div id="notice"></div>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+let me=null, allListings=[], map=null, markers=null;
+const $=id=>document.getElementById(id);
+async function api(url,opts={}){let r=await fetch(url,{headers:{'Content-Type':'application/json'},...opts});let d=await r.json();if(!r.ok)throw Error(d.error||'Something went wrong');return d}
+function note(t){$('notice').textContent=t;$('notice').style.display='block';setTimeout(()=>$('notice').style.display='none',2800)}
+function showAuth(){$('auth').showModal()}
+async function refreshMe(){let d=await api('/api/me');me=d.user;$('who').textContent=me?`Hi, ${me.name} (${me.role})`:'';$('logout').classList.toggle('hidden',!me);$('ownerForm').classList.toggle('hidden',!me||!['owner','admin'].includes(me.role))}
+async function register(){try{await api('/api/register',{method:'POST',body:JSON.stringify({name:$('authName').value,email:$('authEmail').value,password:$('authPassword').value,role:$('authRole').value})});$('auth').close();await refreshMe();note('Account created!');}catch(e){note(e.message)}}
+async function login(){try{await api('/api/login',{method:'POST',body:JSON.stringify({email:$('authEmail').value,password:$('authPassword').value})});$('auth').close();await refreshMe();note('Logged in!');}catch(e){note(e.message)}}
+async function logout(){await api('/api/logout',{method:'POST'});await refreshMe();note('Logged out')}
+async function loadListings(){try{let d=await api('/api/listings');allListings=d.listings;let q=$('search').value.toLowerCase(),city=$('city').value;let rows=allListings.filter(x=>(!city||x.city===city)&&(`${x.title} ${x.city} ${x.area}`).toLowerCase().includes(q));renderListings(rows);let cities=[...new Set(allListings.map(x=>x.city))].sort();$('city').innerHTML='<option value="">All cities</option>'+cities.map(x=>`<option>${safe(x)}</option>`).join('');$('city').value=city;drawMap(rows)}catch(e){note(e.message)}}
+function safe(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+function renderListings(rows){$('listings').innerHTML=rows.length?rows.map(x=>`<article class="listing"><div class="muted">${safe(x.type)} · ${safe(x.suitable_for)}</div><h3>${safe(x.title)}</h3><div class="muted">📍 ${safe(x.area)}, ${safe(x.city)}</div><p class="price">₹${Number(x.rent).toLocaleString('en-IN')} <small>/ month</small></p><div class="tags">${x.facilities.map(a=>`<span class="tag">${safe(a)}</span>`).join('')}</div><div>⭐ ${x.avg_rating||'No rating'} (${x.review_count} reviews)</div><div class="actions"><button onclick="details(${x.id})">View details</button>${x.latitude&&x.longitude?`<a class="btn secondary" target="_blank" href="https://www.openstreetmap.org/?mlat=${x.latitude}&mlon=${x.longitude}#map=17/${x.latitude}/${x.longitude}">Map</a>`:''}</div></article>`).join(''):'<p>No rooms found yet. Owners can log in and publish the first listing.</p>'}
+function drawMap(rows){if(!map){map=L.map('map').setView([28.8,78.7],8);L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{attribution:'© OpenStreetMap'}).addTo(map);markers=L.layerGroup().addTo(map)}markers.clearLayers();rows.filter(x=>x.latitude&&x.longitude).forEach(x=>L.marker([x.latitude,x.longitude]).addTo(markers).bindPopup(`<b>${safe(x.title)}</b><br>₹${x.rent}/month`))}
+function locateMe(){if(!navigator.geolocation){note('Location is not supported by this browser.');return}navigator.geolocation.getCurrentPosition(p=>{$('lat').value=p.coords.latitude;$('lng').value=p.coords.longitude;map.setView([p.coords.latitude,p.coords.longitude],14);L.marker([p.coords.latitude,p.coords.longitude]).addTo(map).bindPopup('Your location').openPopup();note('Location added. You can publish your listing now.')},()=>note('Location permission denied or unavailable.'))}
+async function addListing(){try{if(!me||!['owner','admin'].includes(me.role))return showAuth();let d={title:$('title').value,type:$('type').value,city:$('cityInput').value,area:$('area').value,rent:$('rent').value,suitable_for:$('suitable').value,sharing:$('sharing').value,phone:$('phone').value,facilities:$('facilities').value.split(',').map(x=>x.trim()).filter(Boolean),description:$('description').value,latitude:$('lat').value||null,longitude:$('lng').value||null};await api('/api/listings',{method:'POST',body:JSON.stringify(d)});note('Listing published!');['title','cityInput','area','rent','phone','facilities','description','lat','lng'].forEach(x=>$(x).value='');await loadListings();showDashboard()}catch(e){note(e.message)}}
+async function details(id){let x=allListings.find(y=>y.id===id);let reviews=await api('/api/reviews/'+id);$('detailBody').innerHTML=`<button class="secondary" onclick="document.getElementById('details').close()">Close</button><h2>${safe(x.title)}</h2><p>📍 ${safe(x.area)}, ${safe(x.city)}</p><h3>₹${Number(x.rent).toLocaleString('en-IN')} / month</h3><p>${safe(x.description)}</p><p>Owner: ${safe(x.owner_name)} · ${safe(x.phone)}</p><div class="actions"><button onclick="book(${id})">Request booking</button><button class="secondary" onclick="chat(${id},${x.owner_id})">Message owner</button></div><hr><h3>Reviews</h3>${reviews.reviews.map(r=>`<p>⭐ ${r.rating}/5 — ${safe(r.comment)} <small>by ${safe(r.name)}</small></p>`).join('')||'<p>No reviews yet.</p>'}<div class="field"><label>Add a review (students)</label><select id="rating"><option value="5">5 stars</option><option value="4">4 stars</option><option value="3">3 stars</option><option value="2">2 stars</option><option value="1">1 star</option></select><input id="reviewText" placeholder="Write your experience"></div><button onclick="review(${id})">Submit review</button>`;$('details').showModal()}
+async function book(id){try{if(!me)return showAuth();let message=prompt('Message to the owner (optional):')||'';await api('/api/bookings',{method:'POST',body:JSON.stringify({listing_id:id,message})});note('Booking request sent!');}catch(e){note(e.message)}}
+async function review(id){try{await api('/api/reviews',{method:'POST',body:JSON.stringify({listing_id:id,rating:$('rating').value,comment:$('reviewText').value})});note('Review submitted!');await loadListings();await details(id)}catch(e){note(e.message)}}
+async function chat(listingId,ownerId){if(!me)return showAuth();let receiver=me.id===ownerId?Number(prompt('Enter student user ID to message:')):ownerId;if(!receiver)return;let msg=prompt('Type your message:');if(!msg)return;try{await api('/api/messages',{method:'POST',body:JSON.stringify({listing_id:listingId,receiver_id:receiver,body:msg})});note('Message sent.');}catch(e){note(e.message)}}
+async function showDashboard(){
+ if(!me)return showAuth();
+ $('dashboard').classList.remove('hidden');
+ $('dashboard').scrollIntoView({behavior:'smooth'});
+ let html='';
+
+ if(me.role==='student'||me.role==='owner'){
+  let d=await api('/api/bookings');
+  html+='<h3>Your booking requests</h3>'+
+  (d.bookings.map(b=>{
+   if(me.role==='owner'){
+    return `<div class="card">
+     <p><b>${safe(b.title)}</b> — ${safe(b.status)}</p>
+     <p>Student: ${safe(b.student_name)} · ${safe(b.student_email)}</p>
+     <p>${safe(b.message||'')}</p>
+     ${b.status==='Pending'?`
+      <button onclick="updateBooking(${b.id},'Accepted')">Accept</button>
+      <button onclick="updateBooking(${b.id},'Rejected')">Reject</button>
+     `:''}
+    </div>`;
+   }
+   return `<p>${safe(b.title)} — ${safe(b.status)}</p>`;
+  }).join('')||'<p class="muted">No booking requests yet.</p>');
+ }
+
+ if(me.role==='owner'||me.role==='admin'){
+  let mine=allListings.filter(x=>x.owner_id===me.id);
+  html+='<h3>Your listings</h3>'+
+  mine.map(x=>`<p>${safe(x.title)} · ₹${x.rent}
+  <button class="secondary" onclick="removeListing(${x.id})">Delete</button></p>`).join('');
+  html+='<button onclick="document.getElementById(\'ownerForm\').classList.remove(\'hidden\')">Add a listing</button>';
+ }
+
+ if(me.role==='admin'){
+  let a=await api('/api/admin');
+  html+='<h3>Admin panel — users</h3>'+
+  a.users.map(u=>`<p>${safe(u.name)} — ${safe(u.email)} — ${safe(u.role)}</p>`).join('');
+ }
+
+ $('dashContent').innerHTML=html;
+}
+
+async function updateBooking(id,status){
+ try{
+  await api('/api/bookings/'+id,{
+   method:'PATCH',
+   body:JSON.stringify({status:status})
+  });
+  note('Booking '+status+' successfully!');
+  await showDashboard();
+ }catch(e){
+  note(e.message);
+ }
+}
+async function removeListing(id){try{await api('/api/listings/'+id,{method:'DELETE'});note('Listing deleted');await loadListings();showDashboard()}catch(e){note(e.message)}}
+(async()=>{await refreshMe();await loadListings()})();
+</script></body></html>
